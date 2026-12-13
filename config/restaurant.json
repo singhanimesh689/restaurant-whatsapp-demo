@@ -5,6 +5,8 @@
   "tagline": "Pure veg North Indian family restaurant · Etah",
   "taglineHi": "शुद्ध शाकाहारी उत्तर भारतीय फैमिली रेस्टोरेंट · एटा",
   "hours": "11 AM – 11 PM",
+  "address": "Demo address (fictional): Near Clock Tower, GT Road, Etah, Uttar Pradesh",
+  "addressHi": "डेमो पता (काल्पनिक): घंटाघर के पास, जीटी रोड, एटा, उत्तर प्रदेश",
   "phone": "+91 XXXXX XX000 (demo)",
   "upiId": "swadsangam@demo",
   "orderPrefix": "SS",
@@ -22,6 +24,7 @@
     "percent": 10,
     "minSubtotal": 399,
     "title": "Diwali / Holi special: 10% off on orders above ₹399, code SWAD10 (demo)",
+    "titleHinglish": "Diwali / Holi special: ₹399 se upar ke order par 10% chhoot, code SWAD10 (demo)",
     "titleHi": "दिवाली / होली स्पेशल: ₹399 से ऊपर के ऑर्डर पर 10% छूट, कोड SWAD10 (डेमो)"
   },
   "thaliOfTheDay": "special_thali",

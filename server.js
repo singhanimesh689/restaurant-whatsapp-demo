@@ -36,7 +36,7 @@ function rateLimiter({ max, windowMs }) {
   };
 }
 const pollLimiter = rateLimiter({ max: 400, windowMs: 60 * 1000 }); // 2 views polling every 2 s = 60/min
-const actionLimiter = rateLimiter({ max: 120, windowMs: 60 * 1000 });
+const actionLimiter = rateLimiter({ max: Number(process.env.ACTION_RATE_MAX) || 120, windowMs: 60 * 1000 });
 
 const page = (file) => (req, res) => res.sendFile(path.join(__dirname, 'public', file));
 app.get('/health', (req, res) => res.json({ ok: true, ai: ai.enabled() ? 'gemini' : 'keywords' }));

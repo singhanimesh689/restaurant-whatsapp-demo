@@ -67,7 +67,8 @@
     st.seq = Math.max(st.seq, v.seq);
     Object.assign(st, { cart: v.cart, orders: v.orders, bookings: v.bookings, inbox: v.inbox, settings: v.settings, summary: v.summary, alerts: v.alerts || [], loyalty: v.loyalty || [] });
     if (v.seq > 0 && v.lang && v.lang !== st.lang) { st.lang = v.lang; localStorage.setItem('ss_lang', v.lang); }
-    $('lang').textContent = st.lang === 'hi' ? 'English' : 'हिंदी';
+    // 'hinglish' (auto-detected Roman Hindi) counts as Hindi for the toggle; its cards use English labels and names.
+    $('lang').textContent = st.lang === 'en' ? 'हिंदी' : 'English';
 
     renderChat(incoming);
     if (!visible('customer')) badge('customer', unread.customer + incoming.filter((m) => m.push).length);
@@ -277,7 +278,7 @@
     send({ text: text.slice(0, 300) });
   });
   $('lang').onclick = () => {
-    const next = st.lang === 'hi' ? 'en' : 'hi';
+    const next = st.lang === 'en' ? 'hi' : 'en';
     localStorage.setItem('ss_lang', next);
     send({ action: `lang:${next}` });
   };
@@ -301,7 +302,7 @@
     if (!confirm('Reset this demo? Orders, bookings and chat will be cleared.')) return;
     await owner({ op: 'reset' }, true);
     seenOwner.clear(); paid.clear(); lastCartSeq = 0;
-    send({ action: st.lang === 'hi' ? 'lang:hi' : 'home' }, { typing: false });
+    send({ action: st.lang !== 'en' ? `lang:${st.lang}` : 'home' }, { typing: false });
   };
 
   async function owner(body, fresh = false) {
@@ -395,7 +396,7 @@
       const v = await api('GET', '?since=0');
       apply(v);
       // New session: greet (in the saved language). The owner-only page never starts the chat.
-      if (!v.messages.length && mode !== 'owner') await send({ action: st.lang === 'hi' ? 'lang:hi' : 'home' }, { typing: false });
+      if (!v.messages.length && mode !== 'owner') await send({ action: st.lang !== 'en' ? `lang:${st.lang}` : 'home' }, { typing: false });
     } catch (e) { toast('Could not connect. Retrying…'); }
     poll();
   })();

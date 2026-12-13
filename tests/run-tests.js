@@ -1,5 +1,6 @@
 // Starts the server on a random port and drives the API end to end. Run: npm test
 delete process.env.GEMINI_API_KEY; // tests must pass offline, keyword mode only
+process.env.ACTION_RATE_MAX = '100000'; // the suite sends far more than 120 actions/min from one IP
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../server');
@@ -14,7 +15,7 @@ async function post(id, route, body) {
   const res = await fetch(`${base}/api/s/${id}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return { status: res.status, body: await res.json() };
 }
-const chat = async (id, body) => (await post(id, 'chat', body)).body;
+const chat = async (id, body) => { const r = await post(id, 'chat', body); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
 const owner = (id, body) => post(id, 'owner', body);
 const state = async (id) => (await fetch(`${base}/api/s/${id}`)).json();
 const lastBot = (v) => v.messages.filter((m) => m.from === 'bot').at(-1);
@@ -145,8 +146,9 @@ test('auto-advance moves orders on its own (time simulated)', async () => {
 
 test('table booking with reminder + owner confirm/seat', async () => {
   const id = sid();
-  let v = await chat(id, { text: 'table book karna hai' });
-  assert.match(lastBot(v).text, /Book a table/);
+  let v = await chat(id, { text: 'table book karna hai' }); // Hinglish in → Hinglish replies from here on
+  assert.match(lastBot(v).text, /Table booking\*\nKis din/);
+  assert.equal(v.lang, 'hinglish');
   v = await chat(id, { action: 'bdate:1' });
   assert.ok(lastBot(v).list.sections[0].rows.some((r) => r.title === '12:30 PM'));
   await chat(id, { action: 'btime:8:00 PM' });
@@ -154,12 +156,12 @@ test('table booking with reminder + owner confirm/seat', async () => {
   v = await chat(id, { text: 'Rahul' });
   assert.match(lastBot(v).text, /Rahul/);
   v = await chat(id, { action: 'bconfirm' });
-  assert.match(lastBot(v).text, /Table booked!.*#BK101/);
+  assert.match(lastBot(v).text, /Table book ho gayi!.*#BK101/);
   assert.equal(v.bookings[0].name, 'Rahul');
   const s = require('../lib/store').get(id);
   require('../lib/bot').tick(s, Date.now() + 16000);
   v = await state(id);
-  assert.match(lastBot(v).text, /Reminder — normally sent 1 hour before/);
+  assert.match(lastBot(v).text, /Reminder — aam taur par 1 ghanta pehle/);
   assert.equal((await owner(id, { op: 'booking', bookingId: '#BK101', action: 'confirm' })).body.bookings[0].status, 'confirmed');
   v = (await owner(id, { op: 'booking', bookingId: '#BK101', action: 'seat' })).body;
   assert.equal(v.bookings[0].status, 'seated');
@@ -261,7 +263,7 @@ test('low rating: apology, complaint captured, owner alert with called/resolved'
   assert.equal(v.alerts.length, 1);
   assert.deepEqual([v.alerts[0].rating, v.alerts[0].no, v.alerts[0].status], [2, o.no, 'open']);
   v = await chat(id, { text: 'Roti thandi thi aur dal mein namak zyada tha' });
-  assert.match(lastBot(v).text, /owner has been alerted/);
+  assert.match(lastBot(v).text, /Malik ko khabar kar di gayi hai/); // complaint was typed in Hinglish
   assert.equal(v.alerts[0].complaint, 'Roti thandi thi aur dal mein namak zyada tha');
   const aid = v.alerts[0].id;
   assert.equal((await owner(id, { op: 'alert', alertId: aid, action: 'called' })).body.alerts[0].called, true);
@@ -322,6 +324,197 @@ test('loyalty: earn, My points, redeem dessert and ₹100 off at checkout, owner
 
   v = (await owner(id, { op: 'sample' })).body;
   assert.ok(v.loyalty.length > 1 && v.loyalty.slice(1).every((c) => c.sample && c.points > 0 && /XXXXX/.test(c.phone)));
+});
+
+// ---------- Hindi / Hinglish / Devanagari ----------
+const { S } = require('../lib/i18n');
+const { detectLang } = require('../lib/bot');
+const botMsgs = (v) => v.messages.filter((m) => m.from === 'bot');
+const btnIds = (m) => (m.buttons || []).map((b) => b.id);
+
+test('language detection: English / Hinglish / Devanagari / neutral', () => {
+  for (const m of ['aaj ka menu dikhao', 'kitna bill hua', 'mujhe 2 naan chahiye', 'payment kaise karu', 'delivery chahiye', 'shukriya']) assert.equal(detectLang(m), 'hinglish', m);
+  for (const m of ['मेनू दिखाओ', 'कितना समय लगेगा', '2 पनीर बटर मसाला', 'पता बताओ']) assert.equal(detectLang(m), 'hi', m);
+  for (const m of ['show me the menu', 'where is my order', 'I want 2 butter naan', 'track my order']) assert.equal(detectLang(m), 'en', m);
+  for (const m of ['2', 'ok', 'paneer', '2 butter naan', 'do naan', 'checkout', 'Rahul']) assert.equal(detectLang(m), null, m);
+  for (const m of ['do plate paneer tikka', 'teen plate dal']) assert.equal(detectLang(m), 'hinglish', m); // Hindi number + "plate"
+  assert.equal(detectLang('2 plates of rice please'), 'en');
+});
+
+test('every hi string key exists in hinglish (and en), with the same {placeholders}', () => {
+  const vars = (x) => (x.match(/\{\w+\}/g) || []).sort().join();
+  for (const k of Object.keys(S.hi)) {
+    assert.ok(k in S.hinglish, `hinglish missing ${k}`);
+    assert.ok(k in S.en, `en missing ${k}`);
+    assert.equal(vars(S.hinglish[k]), vars(S.hi[k]), k);
+  }
+  for (const k of Object.keys(S.en)) assert.ok(k in S.hi && k in S.hinglish, `missing ${k}`);
+});
+
+test('every intent in Hinglish and Devanagari (2+ phrasings each)', () => {
+  const cases = {
+    menu: ['aaj ka menu dikhao', 'kya kya hai', 'mujhe khana mangwana hai', 'order karna hai', 'menuuu', 'मेनू दिखाओ', 'ऑर्डर करना है', 'खाना मंगवाना है'],
+    cart: ['mera cart dikhao', 'kitna bill hua', 'total kitna hua', 'कार्ट दिखाओ', 'कितना बिल हुआ'],
+    checkout: ['order kar do', 'order confirm karo', 'bas itna hi', 'checkout', 'ऑर्डर कर दो', 'बस इतना ही'],
+    payinfo: ['payment kaise karu', 'upi se pay karunga', 'paise kaise dun', 'bill pay karna hai', 'cash on delivery', 'पेमेंट कैसे करूँ', 'पैसे कैसे दूँ', 'यूपीआई से भुगतान'],
+    qr: ['QR bhejo', 'qr code', 'scanner bhejo', 'क्यूआर भेजो', 'स्कैनर भेजो'],
+    track: ['mera order kahan hai', 'where is my order', 'order ka status', 'मेरा ऑर्डर कहाँ है', 'ऑर्डर का स्टेटस'],
+    eta: ['kitna time lagega', 'kitni der lagegi', 'kab tak aayega', 'कितना समय लगेगा', 'कितनी देर लगेगी', 'खाना कब तक आएगा'],
+    'pref:delivery': ['delivery chahiye', 'home delivery hogi kya', 'होम डिलीवरी चाहिए', 'घर पर डिलीवरी होगी?'],
+    'pref:pickup': ['pickup karunga', 'khud lene aaunga', 'मैं खुद लेने आऊँगा', 'पिकअप करूँगा'],
+    'pref:dinein': ['dine in karenge', 'wahin baith ke khayenge', 'बैठकर खाएँगे', 'डाइन इन'],
+    book: ['table book karni hai', 'kal raat ke liye table chahiye', 'टेबल बुक करनी है', 'कल के लिए टेबल चाहिए'],
+    hours: ['kitne baje khulta hai', 'timing kya hai', 'kab tak khula hai', 'दुकान कब खुलती है', 'कितने बजे बंद होता है'],
+    location: ['restaurant kahan hai', 'address batao', 'location bhejo', 'kahan ho aap', 'aap log kahan ho', 'where are you', 'पता बताओ', 'रेस्टोरेंट कहाँ है', 'आप कहाँ हो'],
+    cancel: ['order cancel karna hai', 'cancel kar do', 'ऑर्डर कैंसल करो', 'ऑर्डर रद्द करो'],
+    offers: ['koi offer hai kya', 'discount milega?', 'कोई ऑफ़र है?', 'छूट मिलेगी क्या'],
+    points: ['mere points kitne hain', 'loyalty points dikhao', 'मेरे पॉइंट्स दिखाओ', 'इनाम कितना है'],
+    talk: ['madad chahiye', 'baat karni hai', 'help', 'मदद चाहिए', 'रेस्टोरेंट से बात करनी है'],
+    thanks: ['shukriya', 'dhanyavaad', 'thanks', 'धन्यवाद', 'शुक्रिया'],
+    home: ['namaste', 'hello ji', 'नमस्ते', 'नमस्कार जी'],
+  };
+  for (const [intent, msgs] of Object.entries(cases)) for (const m of msgs) assert.equal((parseKeywords(m) || {}).intent, intent, m);
+});
+
+test('quantities in Hinglish and Devanagari (number words, "plate", trailing qty)', () => {
+  const q = (m) => parseKeywords(m).items.map((x) => [x.id, x.qty]);
+  assert.deepEqual(q('do naan'), [['butter_naan', 2]]);
+  assert.deepEqual(q('teen roti add kar do'), [['tandoori_roti', 3]]);
+  assert.deepEqual(q('2 paneer butter masala'), [['paneer_butter_masala', 2]]);
+  assert.deepEqual(q('paneer butter masala 2 plate'), [['paneer_butter_masala', 2]]);
+  assert.deepEqual(q('2 plate dal'), [['dal_tadka', 2]]);
+  assert.deepEqual(q('paanch lassi aur das roti'), [['lassi', 5], ['tandoori_roti', 10]]);
+  assert.deepEqual(q('dal makhani 2 aur naan 3'), [['dal_makhani', 2], ['butter_naan', 3]]);
+  assert.deepEqual(q('2 पनीर बटर मसाला'), [['paneer_butter_masala', 2]]);
+  assert.deepEqual(q('एक दाल तड़का'), [['dal_tadka', 1]]);
+  assert.deepEqual(q('तीन रोटी और दो लस्सी'), [['tandoori_roti', 3], ['lassi', 2]]);
+  assert.deepEqual(q('पाँच नान'), [['butter_naan', 5]]);
+  assert.deepEqual(q('सात रोटी'), [['tandoori_roti', 7]]);
+  assert.deepEqual(q('कढ़ाई पनीर'), [['kadhai_paneer', 1]]); // nukta variant
+  assert.equal(parseKeywords('naan hata do').remove, true);
+});
+
+test('language is sticky, explicit English flips back, toggle button still works', async () => {
+  const id = sid();
+  let v = await chat(id, { text: 'menu dikhao' });
+  assert.equal(v.lang, 'hinglish');
+  assert.match(lastBot(v).text, /Hamara menu/);
+  for (const m of ['2', 'ok', 'paneer']) assert.equal((await chat(id, { text: m })).lang, 'hinglish', m);
+  v = await chat(id, { text: '2 butter naan' });
+  assert.match(lastBot(v).text, /2 × Butter Naan cart mein daal diya/);
+  assert.equal(v.cart.lines[0].name, 'Butter Naan'); // Roman item names in Hinglish
+  v = await chat(id, { text: 'show me the menu' });
+  assert.equal(v.lang, 'en');
+  assert.match(lastBot(v).text, /Our menu/);
+  v = await chat(id, { text: 'कार्ट दिखाओ' });
+  assert.equal(v.lang, 'hi');
+  assert.match(lastBot(v).text, /आपका कार्ट/);
+  v = await chat(id, { action: 'lang:en' });
+  assert.equal(v.lang, 'en');
+  assert.match(allText(v), /Language set to English/);
+  v = await chat(id, { action: 'lang:hi' });
+  assert.equal(v.lang, 'hi');
+  assert.match(lastBot(v).text, /भाषा|और विकल्प/);
+  v = await chat(id, { action: 'lang:hinglish' });
+  assert.equal(v.lang, 'hinglish');
+  assert.match(allText(v), /Bhasha Hinglish/);
+});
+
+test('fallback in Hinglish and Hindi, with menu/book/track buttons', async () => {
+  let v = await chat(sid(), { text: 'yeh kya cheez hai bhai' });
+  assert.equal(lastBot(v).text, S.hinglish.fallback);
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'book', 'track']);
+  assert.deepEqual(lastBot(v).buttons.map((b) => b.title), [S.hinglish.menuOrder, S.hinglish.book, S.hinglish.track]);
+  v = await chat(sid(), { text: 'यह क्या चीज़ है' });
+  assert.equal(lastBot(v).text, S.hi.fallback);
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'book', 'track']);
+  assert.equal(lastBot(v).buttons[0].title, S.hi.menuOrder);
+});
+
+// Every text a customer sees in a message: body, buttons, list rows, card strings.
+const shown = (m) => [m.text, ...(m.buttons || []).map((b) => b.title), ...(m.list ? [m.list.button, ...m.list.sections.flatMap((x) => [x.title, ...x.rows.map((r) => r.title)])] : []),
+  ...(m.card ? [m.card.payment, m.card.points, m.card.note].filter(Boolean) : [])];
+const KEYS = new Set(Object.keys(S.en));
+const assertNoRawKeys = (msgs) => { for (const m of msgs) for (const x of shown(m)) { assert.doesNotMatch(x, /\{\w+\}/, x); assert.ok(!KEYS.has(x) || x === 'home', `raw key: ${x}`); } };
+
+async function mainFlow(id, msgs) {
+  await owner(id, { op: 'settings', autoAdvance: false });
+  let v;
+  for (const m of msgs) {
+    v = m.action ? await chat(id, m) : m.pay ? (await post(id, 'pay', { orderId: lastBot(v).pay.orderId })).body : await chat(id, { text: m });
+  }
+  return botMsgs(await state(id));
+}
+
+test('Hinglish main flow (menu, add, cart, checkout, payment, QR, status, ETA): no raw keys, no English leakage', async () => {
+  const msgs = await mainFlow(sid(), ['aaj ka menu dikhao', '2 paneer butter masala', 'mera cart dikhao', 'order kar do', 'pickup karunga', 'payment kaise karu',
+    { action: 'pay:upi' }, 'QR bhejo', { pay: true }, 'mera order kahan hai', 'kitna time lagega']);
+  assertNoRawKeys(msgs);
+  const enValues = new Set(Object.values(S.en).filter((x) => !Object.values(S.hinglish).includes(x)));
+  for (const m of msgs) for (const x of shown(m)) {
+    assert.ok(!enValues.has(x), `English string in Hinglish reply: ${x}`);
+    assert.doesNotMatch(x, /Your |Added |How would|Ready in|Order summary|Order confirmed|Status:|Please |Sorry|Tap |didn't|You earned/, x);
+  }
+  const texts = msgs.map((m) => m.text).join('\n');
+  for (const re of [/Hamara menu/, /2 × Paneer Butter Masala cart mein daal diya/, /Aapka cart/, /Order kaise lena chahenge/, /Order ka hisaab/, /UPI \(swadsangam@demo\) se ya cash mein/,
+    /QR photo nahi hai[\s\S]*UPI se \*₹/, /Order pakka ho gaya!/, /Order \*#SS1024\* · Pickup\nAbhi: \*Order ho gaya\*/]) assert.match(texts, re);
+  assert.equal(msgs.at(-1).text, msgs.at(-2).text, 'ETA with an active order = live order status + ETA');
+  assert.ok(msgs.find((m) => /QR photo/.test(m.text)).pay, 'QR request re-opens the simulated UPI pay sheet');
+});
+
+test('Devanagari main flow: no raw keys, no English words except UPI/QR/GST/time', async () => {
+  const msgs = await mainFlow(sid(), ['मेनू दिखाओ', '2 पनीर बटर मसाला', 'कार्ट दिखाओ', 'ऑर्डर कर दो', 'मैं खुद लेने आऊँगा', 'पेमेंट कैसे करूँ',
+    { action: 'pay:upi' }, 'क्यूआर भेजो', { pay: true }, 'मेरा ऑर्डर कहाँ है', 'कितना समय लगेगा']);
+  assertNoRawKeys(msgs);
+  for (const m of msgs) for (const x of shown(m)) {
+    assert.doesNotMatch(x.replace(/UPI|ID|QR|GST|[AP]M|#?SS\d+|[\w.]+@demo/g, ''), /[A-Za-z]{2,}/, x);
+  }
+  const texts = msgs.map((m) => m.text).join('\n');
+  for (const re of [/हमारा मेन्यू/, /2 × पनीर बटर मसाला कार्ट में जोड़ दिया/, /आपका कार्ट/, /ऑर्डर कैसे लेंगे/, /ऑर्डर सारांश/, /QR इमेज नहीं है/, /ऑर्डर कन्फ़र्म!/, /ऑर्डर \*#SS1024\* · पिकअप/]) assert.match(texts, re);
+});
+
+test('new intents end to end: ETA, hours, location, delivery/pickup preference, remove, cancel, thanks', async () => {
+  const id = sid();
+  await owner(id, { op: 'settings', autoAdvance: false });
+  let v = await chat(id, { text: 'kitna time lagega' });
+  assert.match(lastBot(v).text, /25 min mein taiyaar[\s\S]*45 min/);
+  v = await chat(id, { text: 'kitne baje khulta hai' });
+  assert.match(lastBot(v).text, /11 AM – 11 PM/);
+  v = await chat(id, { text: 'restaurant kahan hai' });
+  assert.match(lastBot(v).text, /fictional.*GT Road, Etah/);
+  v = await chat(id, { text: 'पता बताओ' });
+  assert.match(lastBot(v).text, /काल्पनिक.*एटा/);
+  v = await chat(id, { text: 'delivery chahiye' });
+  assert.match(lastBot(v).text, /delivery karte hain/);
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'offers']);
+  await chat(id, { text: '2 naan aur ek dal makhani' });
+  v = await chat(id, { text: 'naan hata do' });
+  assert.match(allText(v), /Cart se hata diya: Butter Naan/);
+  assert.deepEqual(v.cart.lines.map((l) => l.id), ['dal_makhani']);
+  v = await chat(id, { text: 'home delivery chahiye' }); // cart has food → straight into delivery checkout
+  assert.ok(lastBot(v).list.sections[0].rows.some((r) => r.id === 'loc:Civil Lines'));
+  v = await chat(id, { text: 'cancel kar do' });
+  assert.match(lastBot(v).text, /cancel kar diya/);
+  assert.equal(v.cart.lines.length, 0);
+  v = await chat(id, { text: 'cancel kar do' });
+  assert.equal(lastBot(v).text, S.hinglish.cancelNothing);
+  await chat(id, { action: 'qty:special_thali:1' });
+  await chat(id, { text: 'pickup karunga' });
+  v = await chat(id, { action: 'pay:cod' });
+  const o = v.orders.at(-1);
+  v = await chat(id, { text: 'order cancel karna hai' });
+  assert.match(lastBot(v).text, /abhi kitchen ne accept nahi kiya/);
+  assert.ok(v.inbox.some((m) => m.kind === 'request' && m.text.includes(o.no)));
+  await owner(id, { op: 'advance', orderId: o.id });
+  v = await chat(id, { text: 'ऑर्डर कैंसल करो' });
+  assert.match(lastBot(v).text, /स्वीकार.*रेस्टोरेंट से बात करें/s);
+  assert.deepEqual(btnIds(lastBot(v)), ['talk', 'track']);
+  v = await chat(id, { text: 'धन्यवाद' });
+  assert.equal(lastBot(v).text, S.hi.thanksReply);
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'track', 'home']);
+  await chat(id, { text: 'टेबल बुक करनी है' });
+  v = await chat(id, { text: 'बुकिंग कैंसल करो' });
+  assert.equal(lastBot(v).text, S.hi.bookCancelled);
 });
 
 test('no real API key is written to any file in the project', () => {
