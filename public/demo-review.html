@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Google review (demo placeholder)</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; background: #f5f6fb; color: #1f2937; }
+    .wrap { max-width: 440px; margin: 0 auto; padding: 18px 16px 32px; }
+    .demo { background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: .95rem; line-height: 1.4; }
+    .demo span { display: block; font-weight: 600; font-size: .88rem; margin-top: 4px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 18px; margin-top: 16px; }
+    h1 { font-size: 1.1rem; margin: 0 0 2px; }
+    .muted { color: #6b7280; font-size: .85rem; margin: 0 0 14px; }
+    .stars { display: flex; gap: 6px; margin-bottom: 14px; }
+    .stars button { font-size: 2rem; line-height: 1; background: none; border: 0; cursor: pointer; color: #d1d5db; padding: 2px; }
+    .stars button.on { color: #f59e0b; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 96px; font: inherit; font-size: 16px; border: 1px solid #d1d5db; border-radius: 10px; padding: 10px; }
+    .post { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 10px; background: #1a73e8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .done { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: .9rem; }
+    a { color: #4f46e5; }
+    .foot { text-align: center; font-size: .8rem; color: #6b7280; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="demo">Demo — in a real setup this opens the restaurant's own Google review page.
+      <span>डेमो — असली सेटअप में यह रेस्टोरेंट का अपना Google रिव्यू पेज खोलता है।</span></div>
+    <div class="card">
+      <h1>Swad Sangam Family Restaurant</h1>
+      <p class="muted">Fictional restaurant · review form placeholder</p>
+      <div class="stars" role="group" aria-label="Rating">
+        <button type="button" aria-label="1 star">★</button><button type="button" aria-label="2 stars">★</button><button type="button" aria-label="3 stars">★</button><button type="button" aria-label="4 stars">★</button><button type="button" aria-label="5 stars">★</button>
+      </div>
+      <textarea aria-label="Your review" placeholder="Share details of your experience (demo)"></textarea>
+      <button class="post" type="button" id="post">Post (demo)</button>
+      <div class="done" id="done" hidden>Nothing was posted. This is a demo page; no review is sent anywhere.</div>
+    </div>
+    <p class="foot">This is a demo with a fictional restaurant. No real orders or payments.<br><a href="/">← Back to the demo</a> · Built by <a href="https://www.sanyukti.com" target="_blank" rel="noopener">Sanyukti AI</a></p>
+  </div>
+  <script>
+    const stars = [...document.querySelectorAll('.stars button')];
+    stars.forEach((b, i) => b.onclick = () => stars.forEach((x, j) => x.classList.toggle('on', j <= i)));
+    stars.forEach((b) => b.classList.add('on'));
+    document.getElementById('post').onclick = () => { document.getElementById('done').hidden = false; };
+  </script>
+</body>
+</html>

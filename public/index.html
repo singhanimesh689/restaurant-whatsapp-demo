@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your restaurant on WhatsApp · Demo by Sanyukti AI</title>
+  <meta name="description" content="Demo: menu, orders, payments, delivery updates and table bookings on WhatsApp. Fictional restaurant.">
+  <meta name="theme-color" content="#008069">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <span class="demo-badge">DEMO · fictional restaurant</span>
+      <a class="credit" href="https://www.sanyukti.com" target="_blank" rel="noopener">Built by <strong>Sanyukti AI</strong></a>
+    </div>
+    <h1 class="pitch">Your whole restaurant on WhatsApp: menu, orders, payments, delivery updates and table bookings.</h1>
+    <ul class="feat" aria-label="Features">
+      <li>Menu &amp; orders</li><li>UPI payments</li><li>Delivery updates</li><li>Table bookings</li><li>Google reviews</li><li>Loyalty points</li>
+    </ul>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Demo views">
+    <button role="tab" id="tab-customer" aria-controls="customer" aria-selected="true">Customer (WhatsApp)<span class="tab-badge" hidden></span></button>
+    <button role="tab" id="tab-owner" aria-controls="owner" aria-selected="false">Owner / Kitchen<span class="tab-badge" hidden></span></button>
+  </nav>
+
+  <main class="stage">
+    <!-- ===== Customer: WhatsApp lookalike ===== -->
+    <section id="customer" class="panel wa" role="tabpanel" aria-labelledby="tab-customer">
+      <header class="wa-head">
+        <div class="wa-avatar" aria-hidden="true">SS</div>
+        <div class="wa-title">
+          <strong>Swad Sangam Family Restaurant</strong>
+          <span>Business account · online</span>
+        </div>
+        <button class="lang-pill" id="lang" type="button" aria-label="Switch language">हिंदी</button>
+      </header>
+      <div class="wa-log" id="log" aria-live="polite"></div>
+      <form class="wa-composer" id="composer" autocomplete="off">
+        <input id="msg" maxlength="300" placeholder="Type a message" aria-label="Message">
+        <button type="submit" class="wa-send" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+        </button>
+      </form>
+
+      <!-- List message bottom sheet -->
+      <div class="sheet-wrap" id="sheet" hidden>
+        <div class="sheet-backdrop" data-close></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+          <div class="sheet-head"><button class="sheet-x" data-close aria-label="Close">✕</button><strong id="sheet-title"></strong></div>
+          <div class="sheet-body" id="sheet-body"></div>
+        </div>
+      </div>
+
+      <!-- Simulated UPI payment -->
+      <div class="pay-wrap" id="pay" hidden>
+        <div class="pay" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+          <div class="pay-top"><button class="pay-x" id="pay-x" aria-label="Cancel payment">✕</button><span id="pay-title">UPI payment</span></div>
+          <div class="pay-sim">SIMULATED — no real money</div>
+          <div class="pay-body">
+            <div class="pay-avatar" aria-hidden="true">SS</div>
+            <div class="pay-to">Paying <strong id="pay-payee"></strong></div>
+            <div class="pay-upi" id="pay-upi"></div>
+            <div class="pay-amt" id="pay-amt"></div>
+            <div class="pay-note">Demo only · no bank, no UPI app is contacted</div>
+          </div>
+          <div class="pay-done" id="pay-done" hidden><div class="pay-check">✓</div><strong>Payment successful (demo)</strong></div>
+          <button class="pay-btn" id="pay-btn" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Owner / Kitchen dashboard ===== -->
+    <section id="owner" class="panel owner" role="tabpanel" aria-labelledby="tab-owner">
+      <header class="o-head">
+        <div>
+          <h2>Kitchen dashboard</h2>
+          <p class="o-sub">Swad Sangam · live from this demo session</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="auto" checked><span class="slider" aria-hidden="true"></span><span>Auto-advance orders</span></label>
+      </header>
+      <p class="o-note">In a real setup, this arrives on the owner's WhatsApp / a kitchen tablet.</p>
+      <div id="alerts" class="o-list"></div>
+
+      <div class="o-block">
+        <h3>Active orders <span class="count" id="n-active">0</span></h3>
+        <div id="orders" class="o-list"></div>
+      </div>
+      <div class="o-block">
+        <h3>Table bookings <span class="count" id="n-book">0</span></h3>
+        <div id="bookings" class="o-list"></div>
+      </div>
+      <div class="o-block">
+        <h3>Customer messages</h3>
+        <div id="inbox" class="o-inbox"></div>
+        <div class="quick" id="quick"></div>
+        <form class="o-reply" id="reply-form" autocomplete="off">
+          <input id="reply" maxlength="300" placeholder="Reply to customer on WhatsApp…" aria-label="Reply to customer">
+          <button class="o-btn primary" type="submit">Send</button>
+        </form>
+      </div>
+      <div class="o-block">
+        <h3>Loyalty</h3>
+        <p class="o-hint">1 point per ₹10 · 200 = free dessert · 500 = ₹100 off. Names and numbers are fictional.</p>
+        <div id="loyalty" class="o-loyalty"></div>
+      </div>
+      <div class="o-block summary">
+        <h3>End of day summary <span class="sample-tag" id="sum-sample" hidden>includes sample data</span></h3>
+        <div class="tiles" id="tiles"></div>
+        <div id="top-dishes"></div>
+        <div class="o-actions">
+          <button class="o-btn" id="sample" type="button">Load sample day</button>
+          <button class="o-btn danger" id="reset" type="button">Reset demo</button>
+        </div>
+      </div>
+      <div class="o-block">
+        <h3>Completed today <span class="count" id="n-done">0</span></h3>
+        <div id="done" class="o-done"></div>
+      </div>
+      <p class="o-share">Open the <a id="owner-link" href="/owner">owner view on another phone</a> · <a id="cust-link" href="/whatsapp-demo">customer chat on another phone</a><br>Session <code id="sid"></code></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>This is a demo with a fictional restaurant. No real orders or payments.</p>
+    <p><a href="https://www.sanyukti.com" target="_blank" rel="noopener">Sanyukti AI</a> · AI automation for local businesses</p>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>

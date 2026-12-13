@@ -1,0 +1,74 @@
+{
+  "name": "Swad Sangam Family Restaurant",
+  "nameHi": "स्वाद संगम फैमिली रेस्टोरेंट",
+  "initials": "SS",
+  "tagline": "Pure veg North Indian family restaurant · Etah",
+  "taglineHi": "शुद्ध शाकाहारी उत्तर भारतीय फैमिली रेस्टोरेंट · एटा",
+  "hours": "11 AM – 11 PM",
+  "phone": "+91 XXXXX XX000 (demo)",
+  "upiId": "swadsangam@demo",
+  "orderPrefix": "SS",
+  "packingFee": 20,
+  "deliveryFee": 30,
+  "freeDeliveryAbove": 499,
+  "prepMinutes": 25,
+  "deliveryMinutes": 20,
+  "riders": [
+    { "name": "Ravi", "phone": "+91 XXXXX XX123 (demo)" },
+    { "name": "Sonu", "phone": "+91 XXXXX XX456 (demo)" }
+  ],
+  "offer": {
+    "code": "SWAD10",
+    "percent": 10,
+    "minSubtotal": 399,
+    "title": "Diwali / Holi special: 10% off on orders above ₹399, code SWAD10 (demo)",
+    "titleHi": "दिवाली / होली स्पेशल: ₹399 से ऊपर के ऑर्डर पर 10% छूट, कोड SWAD10 (डेमो)"
+  },
+  "thaliOfTheDay": "special_thali",
+  "localities": ["Shanti Nagar", "Civil Lines", "GT Road", "Shringar Nagar", "Agra Road", "Other"],
+  "timeSlots": ["12:30 PM", "1:30 PM", "2:30 PM", "7:00 PM", "7:30 PM", "8:00 PM", "8:30 PM", "9:00 PM", "9:30 PM", "10:00 PM"],
+  "guestOptions": ["1-2", "3-4", "5-6", "7+"],
+  "categories": [
+    { "id": "starters", "name": "Starters", "nameHi": "स्टार्टर्स", "items": [
+      { "id": "paneer_tikka", "name": "Paneer Tikka", "nameHi": "पनीर टिक्का", "price": 180 },
+      { "id": "veg_manchurian", "name": "Veg Manchurian", "nameHi": "वेज मंचूरियन", "price": 140 },
+      { "id": "hara_bhara_kabab", "name": "Hara Bhara Kabab", "nameHi": "हरा भरा कबाब", "price": 150 },
+      { "id": "crispy_corn", "name": "Crispy Corn", "nameHi": "क्रिस्पी कॉर्न", "price": 130 }
+    ]},
+    { "id": "main", "name": "Main Course", "nameHi": "मेन कोर्स", "items": [
+      { "id": "paneer_butter_masala", "name": "Paneer Butter Masala", "nameHi": "पनीर बटर मसाला", "price": 190 },
+      { "id": "dal_makhani", "name": "Dal Makhani", "nameHi": "दाल मखनी", "price": 160 },
+      { "id": "shahi_paneer", "name": "Shahi Paneer", "nameHi": "शाही पनीर", "price": 200 },
+      { "id": "kadhai_paneer", "name": "Kadhai Paneer", "nameHi": "कढ़ाई पनीर", "price": 200 },
+      { "id": "mix_veg", "name": "Mix Veg", "nameHi": "मिक्स वेज", "price": 140 },
+      { "id": "dal_tadka", "name": "Dal Tadka", "nameHi": "दाल तड़का", "price": 120 }
+    ]},
+    { "id": "breads", "name": "Breads", "nameHi": "रोटी / नान", "items": [
+      { "id": "tandoori_roti", "name": "Tandoori Roti", "nameHi": "तंदूरी रोटी", "price": 12 },
+      { "id": "butter_roti", "name": "Butter Roti", "nameHi": "बटर रोटी", "price": 15 },
+      { "id": "butter_naan", "name": "Butter Naan", "nameHi": "बटर नान", "price": 35 },
+      { "id": "lachha_paratha", "name": "Lachha Paratha", "nameHi": "लच्छा पराठा", "price": 40 }
+    ]},
+    { "id": "rice", "name": "Rice & Biryani", "nameHi": "चावल और बिरयानी", "items": [
+      { "id": "jeera_rice", "name": "Jeera Rice", "nameHi": "जीरा राइस", "price": 100 },
+      { "id": "veg_biryani", "name": "Veg Biryani", "nameHi": "वेज बिरयानी", "price": 150 },
+      { "id": "paneer_biryani", "name": "Paneer Biryani", "nameHi": "पनीर बिरयानी", "price": 180 }
+    ]},
+    { "id": "thali", "name": "Thali", "nameHi": "थाली", "items": [
+      { "id": "mini_thali", "name": "Mini Thali", "nameHi": "मिनी थाली", "price": 120, "desc": "Dal, sabzi, 3 roti, rice, salad", "descHi": "दाल, सब्ज़ी, 3 रोटी, चावल, सलाद" },
+      { "id": "special_thali", "name": "Special Thali", "nameHi": "स्पेशल थाली", "price": 199, "desc": "Paneer, dal, sabzi, 4 roti, rice, raita, sweet", "descHi": "पनीर, दाल, सब्ज़ी, 4 रोटी, चावल, रायता, मीठा" },
+      { "id": "deluxe_thali", "name": "Deluxe Thali", "nameHi": "डीलक्स थाली", "price": 249, "desc": "2 paneer dishes, dal makhani, naan, pulao, raita, sweet", "descHi": "2 पनीर डिश, दाल मखनी, नान, पुलाव, रायता, मीठा" }
+    ]},
+    { "id": "sweets", "name": "Sweets", "nameHi": "मिठाई", "items": [
+      { "id": "gulab_jamun", "name": "Gulab Jamun (2)", "nameHi": "गुलाब जामुन (2)", "price": 40 },
+      { "id": "rasmalai", "name": "Rasmalai (2)", "nameHi": "रसमलाई (2)", "price": 60 },
+      { "id": "kulfi", "name": "Kulfi", "nameHi": "कुल्फी", "price": 50 }
+    ]},
+    { "id": "drinks", "name": "Drinks", "nameHi": "ड्रिंक्स", "items": [
+      { "id": "lassi", "name": "Lassi", "nameHi": "लस्सी", "price": 50 },
+      { "id": "masala_chaas", "name": "Masala Chaas", "nameHi": "मसाला छाछ", "price": 30 },
+      { "id": "cold_drink", "name": "Cold drink", "nameHi": "कोल्ड ड्रिंक", "price": 40 },
+      { "id": "masala_chai", "name": "Masala Chai", "nameHi": "मसाला चाय", "price": 20 }
+    ]}
+  ]
+}
