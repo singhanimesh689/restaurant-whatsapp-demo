@@ -67,8 +67,8 @@
     st.seq = Math.max(st.seq, v.seq);
     Object.assign(st, { cart: v.cart, orders: v.orders, bookings: v.bookings, inbox: v.inbox, settings: v.settings, summary: v.summary, alerts: v.alerts || [], loyalty: v.loyalty || [] });
     if (v.seq > 0 && v.lang && v.lang !== st.lang) { st.lang = v.lang; localStorage.setItem('ss_lang', v.lang); }
-    // 'hinglish' (auto-detected Roman Hindi) counts as Hindi for the toggle; its cards use English labels and names.
-    $('lang').textContent = st.lang === 'en' ? 'हिंदी' : 'English';
+    // Pill shows the current language; tapping cycles English → Hinglish → हिंदी. Hinglish cards use English labels and names.
+    $('lang').textContent = { en: 'English', hinglish: 'Hinglish', hi: 'हिंदी' }[st.lang] || 'English';
 
     renderChat(incoming);
     if (!visible('customer')) badge('customer', unread.customer + incoming.filter((m) => m.push).length);
@@ -278,7 +278,7 @@
     send({ text: text.slice(0, 300) });
   });
   $('lang').onclick = () => {
-    const next = st.lang === 'en' ? 'hi' : 'en';
+    const next = { en: 'hinglish', hinglish: 'hi' }[st.lang] || 'en';
     localStorage.setItem('ss_lang', next);
     send({ action: `lang:${next}` });
   };

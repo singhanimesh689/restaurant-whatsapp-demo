@@ -27,7 +27,7 @@ See `.env.example`; e.g. `node --env-file=.env server.js`.
 - `config/restaurant.json` — name, hours, menu & prices, riders, localities, time slots, offer code.
 - `lib/bot.js` — chat flow, cart & totals, checkout, order state machine (auto timer and owner taps share it),
   bookings + reminder, feedback, reorder, keyword parser, owner summary and "Load sample day".
-- `lib/i18n.js` — all bot copy in English and Hindi. `lib/ai.js` — optional Gemini intent mapper.
+- `lib/i18n.js` — all bot copy in English and Hindi. `lib/ai.js` — optional Gemini chat for messages no keyword matches (grounded in `config/restaurant.json`, same language/script as the user; any error or 8 s timeout falls back to the keyword reply).
 - `lib/store.js` — in-memory sessions, 6 h TTL, capped. Nothing is persisted; a restart clears everything.
 - `server.js` — Express JSON API + static files, rate limits, input caps, session id validation, `/health`.
 - `public/` — one page (`index.html`, `app.js`, `styles.css`), polls the server every 2 s.

@@ -528,3 +528,122 @@ test('no real API key is written to any file in the project', () => {
     assert.doesNotMatch(txt, /^GEMINI_API_KEY=.+$/m, f);
   }
 });
+
+// ---------- Gemini chat fallback (fake client, no network) ----------
+const ai = require('../lib/ai');
+function fakeAI(reply) {
+  const calls = [];
+  ai.setClient({ models: { generateContent: async (req) => { calls.push(req); if (reply instanceof Error) throw reply; return { text: reply }; } } });
+  return calls;
+}
+
+test('AI: unmatched text gets the Gemini reply; keywords never call AI', async (t) => {
+  t.after(() => ai.setClient(null));
+  const calls = fakeAI('Ji, hum pure veg hain 🌿 "Menu" likhiye.');
+  const id = sid();
+  await chat(id, { text: 'menu' });
+  await chat(id, { text: '2 paneer butter masala' });
+  assert.equal(calls.length, 0);
+  const v = await chat(id, { text: 'jain wala milta hai kya bhai' });
+  assert.equal(calls.length, 1);
+  assert.equal(lastBot(v).text, 'Ji, hum pure veg hain 🌿 "Menu" likhiye.');
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'book', 'track']);
+  const req = calls[0];
+  assert.match(req.config.systemInstruction, /Paneer Butter Masala \/ पनीर बटर मसाला: ₹190/);
+  assert.match(req.config.systemInstruction, /DEMO/);
+  assert.ok(req.config.abortSignal);
+  assert.match(req.contents, /Hinglish/);
+  assert.match(req.contents, /2 × Paneer Butter Masala/); // cart context
+  assert.match(req.contents, /Customer: 2 paneer butter masala/); // history
+  assert.match(req.contents, /jain wala/);
+});
+
+test('AI: history keeps the last ~6 turns of this session only', async (t) => {
+  t.after(() => ai.setClient(null));
+  const calls = fakeAI('ok');
+  const id = sid();
+  for (let i = 1; i <= 8; i++) await chat(id, { text: `random question ${i} zzq` });
+  const last = calls.at(-1).contents;
+  assert.match(last, /Customer: random question 7 zzq/);
+  assert.match(last, /Assistant: ok/);
+  assert.doesNotMatch(last, /random question 1 zzq/);
+  assert.equal((last.match(/^(Customer|Assistant):/gm) || []).length, 12);
+  await chat(sid(), { text: 'another zzq' });
+  assert.match(calls.at(-1).contents, /\(none\)/);
+});
+
+test('AI: null, empty or throwing client falls back to the keyword reply', async (t) => {
+  t.after(() => ai.setClient(null));
+  for (const r of ['', '   ', null, new Error('boom')]) {
+    fakeAI(r);
+    const v = await chat(sid(), { text: 'yeh kya cheez hai bhai' });
+    assert.equal(lastBot(v).text, S.hinglish.fallback);
+  }
+  ai.setClient(null);
+  assert.equal(ai.enabled(), false); // no key in tests
+  const v = await chat(sid(), { text: 'what is this thing' });
+  assert.equal(lastBot(v).text, S.en.fallback);
+});
+
+const MENU_QUESTIONS = ['kya aapke yahan jain food milta hai?', 'spicy kya hai menu mein', 'which dishes are spicy?', 'aapka khana kaisa banta hai bhai?',
+  'बच्चों के लिए कौनसा खाना अच्छा है', 'menu mein meetha kya hai'];
+const MENU_REQUESTS = ['menu', 'menu dikhao', 'मेनू दिखाओ', 'order karna hai', 'khana mangwana hai', 'menu mein kya kya hai', 'menu?', 'show me the menu please'];
+
+test('AI on: questions about dishes go to Gemini; plain menu/order requests do not', async (t) => {
+  t.after(() => ai.setClient(null));
+  const calls = fakeAI('Jain options ke liye restaurant se baat karein 🙏');
+  for (const q of MENU_QUESTIONS) {
+    const v = await chat(sid(), { text: q });
+    assert.equal(lastBot(v).text, 'Jain options ke liye restaurant se baat karein 🙏', q);
+  }
+  assert.equal(calls.length, MENU_QUESTIONS.length);
+  for (const q of MENU_REQUESTS) assert.ok(lastBot(await chat(sid(), { text: q })).list, q);
+  const v = await chat(sid(), { text: '2 paneer butter masala' });
+  assert.equal(v.cart.lines[0].qty, 2);
+  assert.equal(calls.length, MENU_QUESTIONS.length);
+});
+
+test('menu questions show the menu when AI returns null or is off', async (t) => {
+  t.after(() => ai.setClient(null));
+  for (const r of [null, new Error('boom'), 'off']) {
+    if (r === 'off') ai.setClient(null); else fakeAI(r);
+    for (const q of MENU_QUESTIONS) assert.ok(lastBot(await chat(sid(), { text: q })).list, `${q} / ${r}`);
+  }
+});
+
+test('talk mode: next message is answered by the bot and copied to the owner inbox', async (t) => {
+  t.after(() => ai.setClient(null));
+  const id = sid();
+  await chat(id, { text: 'madad chahiye' });
+  let v = await chat(id, { text: 'menu' });
+  assert.ok(lastBot(v).list, 'menu shown');
+  assert.ok(v.inbox.some((m) => m.kind === 'request'));
+  assert.ok(v.inbox.some((m) => m.kind === 'message' && m.text === 'menu'));
+  fakeAI('Restaurant ko bata diya hai 🙏');
+  await chat(id, { action: 'talk' });
+  v = await chat(id, { text: 'kya parking milegi zzq' });
+  assert.equal(lastBot(v).text, 'Restaurant ko bata diya hai 🙏');
+  assert.ok(v.inbox.some((m) => m.kind === 'message' && /parking/.test(m.text)));
+  v = await chat(id, { text: 'aur ek baat zzq' }); // only the next message is copied
+  assert.ok(!v.inbox.some((m) => /aur ek baat/.test(m.text)));
+});
+
+test('talk mode without AI: unmatched message gets forwarded note + fallback + buttons', async () => {
+  const id = sid();
+  await chat(id, { text: 'madad chahiye' });
+  const v = await chat(id, { text: 'kya parking milegi zzq' });
+  assert.equal(lastBot(v).text, `${S.hinglish.forwarded}\n${S.hinglish.fallback}`);
+  assert.deepEqual(btnIds(lastBot(v)), ['menu', 'book', 'track']);
+  assert.ok(v.inbox.some((m) => m.kind === 'message' && /parking/.test(m.text)));
+});
+
+test('AI prompt: strict reply language, placed after the history', async (t) => {
+  t.after(() => ai.setClient(null));
+  const calls = fakeAI('ok');
+  await chat(sid(), { text: 'which dishes are spicy?' });
+  const { contents, config } = calls[0];
+  assert.match(contents, /Reply language \(mandatory, overrides the chat history\): plain English only, with NO Hindi or Hinglish/);
+  assert.ok(contents.indexOf('Reply language') > contents.indexOf('Recent chat'));
+  assert.match(config.systemInstruction, /Ignore the language of the recent chat history/);
+  assert.doesNotMatch(config.systemInstruction, /menu mein nahi likha/);
+});
